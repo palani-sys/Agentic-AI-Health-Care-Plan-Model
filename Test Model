@@ -1,0 +1,63 @@
+def load_test_set(path, n=None):
+    samples = []
+    with open(path, "r") as f:
+        for line in f:
+            samples.append(json.loads(line.strip()))
+    if n:
+        samples = samples[:n]
+    print(f"✅ Loaded {len(samples)} test samples")
+    return samples
+
+import json
+from openai import OpenAI
+from huggingface_hub import hf_hub_download
+
+# Initialize OpenAI client
+client = OpenAI(api_key="YOUR_OPENAI_API_KEY")
+
+# Download dataset
+TEST_SET_PATH = hf_hub_download(
+    repo_id="ediaz01/med42-lung-splits",
+    filename="kaggle/input/datasets/ernesticoooo/med42-lung-splits/test_set.jsonl",
+    repo_type="dataset",
+    token="YOUR_HF_TOKEN",
+)
+
+print(f"✅ Test set downloaded to: {TEST_SET_PATH}")
+
+# Load dataset
+def load_jsonl(path):
+    with open(path, "r") as f:
+        return [json.loads(line) for line in f]
+
+test_data = load_jsonl(TEST_SET_PATH)
+
+# Run inference
+def run_gpt(prompt):
+    response = client.chat.completions.create(
+        model="gpt-3.5-turbo",  # closest available API model
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0
+    )
+    return response.choices[0].message.content
+
+# Evaluate
+results = []
+
+for example in test_data[:10]:  # limit for testing
+    prompt = example.get("instruction", "") + "\n" + example.get("input", "")
+    ground_truth = example.get("output", "")
+
+    prediction = run_gpt(prompt)
+
+    results.append({
+        "prompt": prompt,
+        "prediction": prediction,
+        "ground_truth": ground_truth
+    })
+
+# Save results
+with open("gpt35_results.json", "w") as f:
+    json.dump(results, f, indent=2)
+
+print("✅ Evaluation complete. Results saved.")
